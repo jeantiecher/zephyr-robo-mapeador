@@ -1,0 +1,8 @@
+description: receptor IR (TSOP) do controle remoto Sony
+
+compatible: "robo,controle-ir"
+
+properties:
+  gpios:
+    type: phandle-array
+    required: true

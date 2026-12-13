@@ -1,0 +1,11 @@
+description: 4 ToF VL53L0X no mesmo I2C, com XSHUT e INT de cada um
+
+compatible: "robo,tofs"
+
+properties:
+  xshut-gpios:
+    type: phandle-array
+    required: true
+  int-gpios:
+    type: phandle-array
+    required: true

@@ -1,0 +1,137 @@
+/*
+ * Placa do TCC (robô "eu") descrita em cima da Nucleo-F446RE (mesmo STM32F446RE).
+ * Pinos iguais ao firmware bare-metal (projetos/eu/LEIAME.md, seção 1).
+ */
+
+/ {
+	chosen {
+		zephyr,console = &usart1;      /* HC-05: console e shell pelo Bluetooth */
+		zephyr,shell-uart = &usart1;
+		/delete-property/ zephyr,canbus;
+	};
+
+	aliases {
+		led0 = &led_robo;
+		/delete-property/ pwm-led0;
+		/delete-property/ sw0;
+	};
+
+	leds {
+		/delete-node/ led_2;           /* o LED da Nucleo (PA5) é o nosso SCK */
+		led_robo: led_robo {
+			gpios = <&gpiob 14 GPIO_ACTIVE_HIGH>;   /* LED2 (o único soldado) */
+			label = "LED2";
+		};
+	};
+
+	/delete-node/ pwmleds;
+	/delete-node/ gpio_keys;               /* PC13 não tem botão na nossa placa */
+
+	/* pontes H: TIM8 CH1 = DR, CH2 = DF, CH3 = ER, CH4 = EF. 10 kHz, polaridade invertida (igual ao CubeMX) */
+	motores: motores {
+		compatible = "robo,motores";
+		pwms = <&pwm8 1 PWM_USEC(100) PWM_POLARITY_INVERTED>,
+		       <&pwm8 2 PWM_USEC(100) PWM_POLARITY_INVERTED>,
+		       <&pwm8 3 PWM_USEC(100) PWM_POLARITY_INVERTED>,
+		       <&pwm8 4 PWM_USEC(100) PWM_POLARITY_INVERTED>;
+	};
+
+	/* 4 ToF VL53L0X no I2C1: XSHUT (liga um por vez para trocar o endereço) e INT (baixo = medida pronta) */
+	tofs: tofs {
+		compatible = "robo,tofs";
+		xshut-gpios = <&gpioa 1 GPIO_ACTIVE_HIGH>, <&gpioa 0 GPIO_ACTIVE_HIGH>,
+			      <&gpioc 3 GPIO_ACTIVE_HIGH>, <&gpioc 2 GPIO_ACTIVE_HIGH>;
+		int-gpios = <&gpioa 2 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>, <&gpioc 1 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>,
+			    <&gpioc 5 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>, <&gpioa 8 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+	};
+
+	/* receptor IR (TSOP, PB3): o "botão" do robô. Saída baixa = rajada de 40 kHz */
+	controle_ir: controle_ir {
+		compatible = "robo,controle-ir";
+		gpios = <&gpiob 3 GPIO_ACTIVE_LOW>;
+	};
+};
+
+/* o TIM8 existe no F446, mas o stm32f446.dtsi do Zephyr não o descreve (copiado do stm32f405.dtsi) */
+&{/soc} {
+	timers8: timers@40010400 {
+		compatible = "st,stm32-timers";
+		reg = <0x40010400 0x400>;
+		clocks = <&rcc STM32_CLOCK(APB2, 1)>,
+			 <&rcc STM32_SRC_TIMPCLK2 NO_SEL>;
+		resets = <&rctl STM32_RESET(APB2, 1)>;
+		interrupts = <43 0>, <44 0>, <45 0>, <46 0>;
+		interrupt-names = "brk", "up", "trgcom", "cc";
+		st,prescaler = <14>;     /* 150 MHz / 15 = 10 MHz -> 1000 passos por período */
+		status = "okay";
+
+		pwm8: pwm {
+			compatible = "st,stm32-pwm";
+			#pwm-cells = <3>;
+			pinctrl-0 = <&tim8_ch1_pc6 &tim8_ch2_pc7 &tim8_ch3_pc8 &tim8_ch4_pc9>;
+			pinctrl-names = "default";
+			status = "okay";
+		};
+	};
+};
+
+/* ---------- clock: cristal de 16 MHz, 150 MHz no núcleo (igual ao CubeMX) ---------- */
+&clk_hse {
+	/delete-property/ hse-bypass;
+	clock-frequency = <DT_FREQ_M(16)>;
+};
+
+&pll {
+	div-m = <8>;     /* 16 / 8 = 2 MHz */
+	mul-n = <150>;   /* VCO 300 MHz */
+	div-p = <2>;     /* 150 MHz */
+	div-q = <7>;
+};
+
+&rcc {
+	clock-frequency = <DT_FREQ_M(150)>;
+	ahb-prescaler = <1>;
+	apb1-prescaler = <4>;   /* 37,5 MHz */
+	apb2-prescaler = <2>;   /* 75 MHz */
+};
+
+/* ---------- periféricos da Nucleo que usam pinos nossos: desligados ---------- */
+&usart2 { status = "disabled"; };   /* PA2 = INT do ToF 1, PA3 = faixa E */
+&i2c2   { status = "disabled"; };   /* PB3 = TSOP */
+&i2c3   { status = "disabled"; };   /* PA8 = INT do ToF 4, PB4 = MISO */
+&can1   { status = "disabled"; };   /* PB8 = SCL */
+&can2   { status = "disabled"; };   /* PB13 = LED1 */
+&timers2 { status = "disabled"; };  /* PWM em PA5 */
+
+/* ---------- Bluetooth HC-05: USART1 PA9/PA10, 9600 ---------- */
+&usart1 {
+	pinctrl-0 = <&usart1_tx_pa9 &usart1_rx_pa10>;
+	pinctrl-names = "default";
+	current-speed = <9600>;
+	status = "okay";
+};
+
+/* ---------- IMU MPU-9250 no SPI1: SCK PA5, MISO PB4, MOSI PA7, CS PC4, INT PB6 ---------- */
+&spi1 {
+	pinctrl-0 = <&spi1_sck_pa5 &spi1_miso_pb4 &spi1_mosi_pa7>;
+	pinctrl-names = "default";
+	cs-gpios = <&gpioc 4 GPIO_ACTIVE_LOW>;
+	status = "okay";
+
+	imu: mpu9250@0 {
+		compatible = "robo,mpu9250-spi";
+		reg = <0>;
+		spi-max-frequency = <1000000>;   /* 1 MHz: limite da MPU para os registradores de config */
+		int-gpios = <&gpiob 6 GPIO_ACTIVE_HIGH>;
+	};
+};
+
+/* ---------- I2C1: display + 4 ToF. SCL PB8, SDA PB7 ---------- */
+&i2c1 {
+	pinctrl-0 = <&i2c1_scl_pb8 &i2c1_sda_pb7>;
+	pinctrl-names = "default";
+	scl-gpios = <&gpiob 8 GPIO_ACTIVE_HIGH>;
+	sda-gpios = <&gpiob 7 GPIO_ACTIVE_HIGH>;
+	clock-frequency = <I2C_BITRATE_FAST>;
+	status = "okay";
+};

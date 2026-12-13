@@ -1,0 +1,8 @@
+description: 4 PWM das pontes H (DR, DF, ER, EF)
+
+compatible: "robo,motores"
+
+properties:
+  pwms:
+    type: phandle-array
+    required: true

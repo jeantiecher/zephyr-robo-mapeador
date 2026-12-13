@@ -1,0 +1,11 @@
+description: MPU-9250 no SPI (só giroscópio e acelerômetro), lida pela tarefa da IMU
+
+compatible: "robo,mpu9250-spi"
+
+include: spi-device.yaml
+
+properties:
+  int-gpios:
+    type: phandle-array
+    required: true
+    description: pino INT (data-ready, ativo alto, pulso de 50 us)
