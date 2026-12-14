@@ -2,7 +2,7 @@
 
 Siga na ordem: cada passo depende do anterior. Faça os passos 1 a 5 com o robô suspenso (rodas sem tocar no chão).
 
-**Antes de gravar.** Desligue a bateria, ligue só o ST-Link e grave:
+Para gravar, desligue a bateria, ligue só o ST-Link e rode:
 
 ```powershell
 STM32_Programmer_CLI -c port=SWD mode=UR -w build\zephyr\zephyr.elf -v -rst
@@ -22,7 +22,7 @@ Aperte Enter no terminal: deve aparecer `robo:~$`. Mande `kernel thread list`: d
 
 Se não aparecer nada, confira os 9600 e o pareamento. Se aparecer lixo, a velocidade ou o clock estão errados.
 
-**Print 1 para o relatório:** `kernel thread list`, `kernel thread stacks`, `kernel heap`.
+Print 1 para o relatório: `kernel thread list`, `kernel thread stacks` e `kernel heap`.
 
 ## 3. IMU
 
@@ -35,7 +35,7 @@ Gire o robô com a mão para a esquerda: o yaw tem que **subir**. Se descer, tro
 
 Mande `robo rt`. O período médio deve ficar perto de 5000 µs e o jitter em poucas dezenas de µs; prazos perdidos e timeouts devem estar em 0. Se `timeouts` subir, o INT da IMU (PB6) não está chegando.
 
-**Print 2:** `robo rt` com o robô parado. Depois mande `robo rt zera`, use o shell à vontade por 1 minuto (`kernel thread list` várias vezes) e mande `robo rt` de novo. Se o jitter não mudar, isso mostra que o console não atrapalha a tarefa de tempo real.
+Print 2: `robo rt` com o robô parado. Depois mande `robo rt zera`, use o shell por 1 minuto (`kernel thread list` várias vezes) e mande `robo rt` de novo. Se o jitter continuar igual, dá para mostrar no relatório que o console não atrapalha a tarefa de tempo real.
 
 ## 4. Escala do yaw
 
@@ -102,4 +102,4 @@ python mapa_pc.py volta.txt --so-arena --obj 250,0,33 --obj -150,200,33 --salva 
 
 Se os círculos saírem maiores ou menores que os objetos, ajuste `--fov` (o padrão é 25).
 
-**Print 3:** a figura do mapa e a tabela de erro.
+Print 3: a figura do mapa e a tabela de erro.

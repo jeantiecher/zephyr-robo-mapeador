@@ -2,7 +2,7 @@
 
 Trabalho final de Sistemas Embarcados 2026/2, opção 2 (proposta do grupo, aprovada em 08/12/2026).
 
-Situação em 13/12/2026: o firmware está escrito e compila (Zephyr 4.5.0, STM32F446RE), mas ainda não foi testado no robô. Os números de erro abaixo vêm de simulação.
+Em 13/12/2026 o firmware compilava (Zephyr 4.5.0, STM32F446RE), mas ainda não tinha sido testado no robô.
 
 ## 1. O que o robô faz
 
@@ -31,7 +31,7 @@ Hardware usado:
 | `main` | 10 | LED | `k_msleep(500)` | pisca o LED2 a 1 Hz |
 | `shell` | 14 (a mais baixa) | console | UART | comandos do kernel e do robô |
 
-Prioridade menor significa mais importante. A `imu` tem a maior prioridade de todas: quando o INT chega, ela tira qualquer outra tarefa da CPU.
+No Zephyr, número menor é prioridade maior. A `imu` tem prioridade 0, então quando o INT dela chega ela tira qualquer outra tarefa da CPU.
 
 ### Como as tarefas conversam
 
@@ -118,14 +118,6 @@ O programa mostra a nuvem de pontos e a grade, e estima cada objeto como um cír
 
 Com `--obj x,y,r` (posições medidas com régua, origem no centro da arena), ele imprime o erro de cada objeto.
 
-Resultado na simulação (3 a 4 objetos, ruído do ToF de 3 % + 3 mm e 3 % de leituras falhas):
-
-| Caso | Erro médio do centro | Erro do raio |
-|---|---|---|
-| robô no centro | 5 mm | ±2 mm |
-| robô fora do centro, deriva da IMU de 0,2 °/s, robô balançando 10 mm | 19 mm | até −7 mm |
-| só pela grade (sem a correção do cone) | 17 mm | não estima |
-
 ## 5. Compilar e gravar
 
 Instalação (já feita no notebook onde o firmware foi feito): workspace em `C:\zephyrproject` com só os módulos necessários (cmsis, cmsis_6, hal_stm32, hal_st, picolibc), e compilador do STM32CubeIDE.
@@ -141,7 +133,7 @@ STM32_Programmer_CLI -c port=SWD mode=UR -w build\zephyr\zephyr.elf -v -rst
 
 Ocupa 101 KB de Flash (19 %) e 39 KB de RAM (30 %).
 
-Detalhes que dão trabalho se esquecidos:
+Se a compilação der erro, confira isto:
 
 - O robô usa a placa `nucleo_f446re` do Zephyr com um overlay (`boards/nucleo_f446re.overlay`) que troca o clock (cristal de 16 MHz, sem o clock do ST-Link) e os pinos.
 - O `stm32f446.dtsi` do Zephyr não descreve o TIM8. O nó dele está no overlay, copiado do F405.
